@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Eye, EyeOff, UserPlus, Brain, Loader2, Check } from "lucide-react";
+import { Eye, EyeOff, UserPlus, Brain, Loader2 } from "lucide-react";
 import { registerUser } from "@/lib/auth";
+import { AxiosError } from "axios";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -58,8 +59,11 @@ export default function RegisterPage() {
       );
       toast.success("Account created! Welcome aboard 🎉");
       router.push("/");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.detail || "Registration failed");
+    } catch (err: unknown) {
+      const message = err instanceof AxiosError
+        ? (err.response?.data as { detail?: string } | undefined)?.detail
+        : undefined;
+      toast.error(message || "Registration failed");
     } finally {
       setIsLoading(false);
     }

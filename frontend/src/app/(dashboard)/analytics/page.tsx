@@ -23,14 +23,22 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
   Cell,
 } from "recharts";
-import { analyticsApi } from "@/lib/api";
+import { analyticsApi, type AnalyticsDashboard } from "@/lib/api";
 import { format, parseISO } from "date-fns";
 
-const METRIC_CARDS = [
+type MetricCard = {
+  key: keyof AnalyticsDashboard["summary"];
+  label: string;
+  icon: React.ElementType;
+  color: string;
+  suffix?: string;
+  round?: number;
+  multiply?: number;
+};
+
+const METRIC_CARDS: MetricCard[] = [
   { key: "total_queries", label: "Total Queries", icon: MessageSquare, color: "hsl(238 66% 68%)" },
   { key: "total_documents", label: "Documents", icon: FileText, color: "hsl(185 80% 60%)" },
   { key: "avg_latency_ms", label: "Avg Latency", icon: Clock, suffix: "ms", color: "hsl(38 92% 60%)", round: 0 },
@@ -91,7 +99,7 @@ export default function AnalyticsPage() {
         {/* Metric cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
           {METRIC_CARDS.map(({ key, label, icon: Icon, color, suffix = "", round = 0, multiply = 1 }) => {
-            const rawVal = summary ? (summary as any)[key] : 0;
+            const rawVal = summary?.[key] ?? 0;
             const val = rawVal * multiply;
             const displayVal = isLoading
               ? "—"

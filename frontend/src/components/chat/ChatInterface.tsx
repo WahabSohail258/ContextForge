@@ -10,13 +10,11 @@ import {
   Brain,
   Sparkles,
   FileText,
-  AlertCircle,
   Paperclip,
   Loader2,
   ChevronDown,
   ChevronUp,
   CheckCircle2,
-  Clock,
   X,
   BookOpen,
   Globe,
@@ -33,7 +31,6 @@ import { useSSEStream } from "@/lib/sse";
 import { chatApi, documentsApi, Citation, DocumentRecord } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CitationList } from "./CitationList";
-import { formatDistanceToNow } from "date-fns";
 
 // ── File type icons ────────────────────────────────────────────────────────────
 const FILE_ICONS: Record<string, React.ElementType> = {
@@ -188,7 +185,7 @@ function DocumentSelector({
                   </div>
                   {readyDocs.length < documents.length && (
                     <p className="text-xs text-[hsl(215_20%_35%)] mt-2">
-                      {documents.length - readyDocs.length} document(s) still processing — they'll be available once ready.
+                      {documents.length - readyDocs.length} document(s) still processing — they&apos;ll be available once ready.
                     </p>
                   )}
                 </>

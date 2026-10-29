@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     APP_DEBUG: bool = False
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
+    # The skill studio works without a vector database or embedding downloads.
+    # Enable the original document-chat/search pipeline when Qdrant is available.
+    ENABLE_RAG: bool = False
 
     # ── JWT ──────────────────────────────────────────────────
     JWT_SECRET_KEY: str = "change-me-jwt-secret"

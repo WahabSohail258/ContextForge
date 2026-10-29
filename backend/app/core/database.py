@@ -164,6 +164,7 @@ class AnalyticsEvent(SQLModel, table=True):
 # ── Database initialization ───────────────────────────────────────────────────
 async def init_db() -> None:
     """Create all tables if they don't exist."""
+    from app.core import skill_models  # noqa: F401 — register workbench tables
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
 

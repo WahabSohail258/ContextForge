@@ -25,25 +25,33 @@ async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     session: AsyncSession = Depends(get_session),
 ) -> User:
-    """
-    Bypassed authentication — always returns a default system user.
-    """
-    result = await session.exec(select(User).where(User.username == "system"))
-    user = result.first()
-
-    if not user:
-        from app.core.security import hash_password
-        user = User(
-            id="system-uuid-1234",
-            email="system@localhost",
-            username="system",
-            hashed_password=hash_password("system"),
-            full_name="System User",
-            is_active=True,
+    """Validate an access token and return its active user."""
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
+
+    try:
+        payload = decode_token(credentials.credentials)
+        if payload.get("type") != "access" or not payload.get("sub"):
+            raise JWTError("Invalid token type")
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    result = await session.exec(select(User).where(User.id == payload["sub"]))
+    user = result.first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or inactive",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     return user
 

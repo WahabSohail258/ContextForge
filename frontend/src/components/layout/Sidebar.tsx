@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Brain,
+  Blocks,
   MessageSquare,
   FileText,
   Search,
@@ -20,25 +21,38 @@ import {
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { chatApi } from "@/lib/api";
+import { authApi, chatApi } from "@/lib/api";
 import { logoutUser } from "@/lib/auth";
 import { useChatStore } from "@/lib/stores/chat";
 import { cn } from "@/lib/utils";
-import { formatDistanceToNow } from "date-fns";
 
 const navItems = [
-  { href: "/", label: "Chat", icon: MessageSquare },
+  { href: "/", label: "Skill studio", icon: Blocks },
+  { href: "/chat", label: "Document chat", icon: MessageSquare },
   { href: "/documents", label: "Documents", icon: FileText },
   { href: "/search", label: "Search", icon: Search },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
 ];
 
+function subscribeToViewport(callback: () => void) {
+  const query = window.matchMedia("(max-width: 640px)");
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [collapsed, setCollapsed] = useState(false);
+  const [manuallyCollapsed, setCollapsed] = useState(false);
+  const smallScreen = useSyncExternalStore(subscribeToViewport, () => window.matchMedia("(max-width: 640px)").matches, () => false);
+  const collapsed = smallScreen || manuallyCollapsed;
   const { conversations, setConversations, setActiveConversation, activeConversationId, removeConversation } = useChatStore();
+  const { data: profile } = useQuery({
+    queryKey: ["profile"],
+    queryFn: authApi.getMe,
+    staleTime: 60_000,
+  });
 
   // Load conversations
   const { data: convData, isLoading: convLoading } = useQuery({
@@ -57,7 +71,7 @@ export function Sidebar() {
     onSuccess: (conv) => {
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
       setActiveConversation(conv.id);
-      router.push("/");
+      router.push("/chat");
     },
   });
 
@@ -91,8 +105,8 @@ export function Sidebar() {
               exit={{ opacity: 0, x: -10 }}
               className="flex-1 min-w-0"
             >
-              <p className="font-semibold text-[hsl(210_40%_96%)] text-sm truncate">RAG Assistant</p>
-              <p className="text-xs text-[hsl(215_20%_45%)]">Research AI</p>
+              <p className="font-semibold text-[hsl(210_40%_96%)] text-sm truncate">ContextForge</p>
+              <p className="text-xs text-[hsl(215_20%_45%)]">Agent skill studio</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -101,11 +115,13 @@ export function Sidebar() {
       {/* Navigation */}
       <nav className="p-2 space-y-1">
         {navItems.map(({ href, label, icon: Icon }) => {
-          const isActive = pathname === href;
+          const isActive = pathname === href || (href === "/" && pathname === "/skills");
           return (
             <Link
               key={href}
               href={href}
+              aria-label={label}
+              title={collapsed ? label : undefined}
               className={cn(
                 "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group",
                 isActive
@@ -178,7 +194,7 @@ export function Sidebar() {
                   )}
                   onClick={() => {
                     setActiveConversation(conv.id);
-                    router.push("/");
+                    router.push("/chat");
                   }}
                 >
                   <MessageSquare className="w-3.5 h-3.5 flex-shrink-0 opacity-60" />
@@ -199,11 +215,41 @@ export function Sidebar() {
         </div>
       )}
 
-
+      <div className="border-t border-[hsl(217_32%_16%)] p-2">
+        <div className={cn("flex items-center gap-3 rounded-xl p-2", collapsed && "justify-center")}>
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-[hsl(217_32%_16%)]">
+            <User className="h-4 w-4 text-[hsl(215_20%_60%)]" />
+          </div>
+          {!collapsed && (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-[hsl(210_40%_88%)]">
+                  {profile?.full_name || profile?.username || "Your account"}
+                </p>
+                <p className="truncate text-[10px] text-[hsl(215_20%_42%)]">{profile?.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  logoutUser();
+                  queryClient.clear();
+                  router.replace("/login");
+                }}
+                className="rounded-lg p-2 text-[hsl(215_20%_45%)] transition-colors hover:bg-red-500/10 hover:text-red-400"
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
 
       {/* Collapse toggle */}
       <button
-        onClick={() => setCollapsed(!collapsed)}
+        onClick={() => setCollapsed(!manuallyCollapsed)}
+        hidden={smallScreen}
         className="absolute top-1/2 -right-3 transform -translate-y-1/2 w-6 h-6 rounded-full bg-[hsl(222_25%_14%)] border border-[hsl(217_32%_22%)] flex items-center justify-center text-[hsl(215_20%_50%)] hover:text-[hsl(210_40%_90%)] hover:bg-[hsl(222_25%_18%)] transition-all z-10"
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       >

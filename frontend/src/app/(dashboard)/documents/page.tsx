@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -16,13 +16,12 @@ import {
   Loader2,
   ChevronDown,
   Tag,
-  BarChart2,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { documentsApi, DocumentRecord } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatDistanceToNow, format } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 
 const FILE_TYPE_ICONS: Record<string, React.ElementType> = {
   pdf: FileText,

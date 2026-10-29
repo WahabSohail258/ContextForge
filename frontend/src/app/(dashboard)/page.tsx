@@ -1,7 +1,7 @@
 "use client";
 
-import { ChatInterface } from "@/components/chat/ChatInterface";
+import { SkillWorkbench } from "@/components/skills/SkillWorkbench";
 
 export default function HomePage() {
-  return <ChatInterface />;
+  return <SkillWorkbench />;
 }

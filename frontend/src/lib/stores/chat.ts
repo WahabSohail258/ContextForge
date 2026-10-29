@@ -1,7 +1,7 @@
 // src/lib/stores/chat.ts — Zustand store for chat state
 
 import { create } from 'zustand';
-import { ConversationRecord, MessageRecord, Citation, DocumentRecord } from '../api';
+import { ConversationRecord, Citation } from '../api';
 
 export interface ChatMessage {
   id: string;
@@ -39,7 +39,7 @@ interface ChatStore {
   clearMessages: () => void;
 }
 
-export const useChatStore = create<ChatStore>((set, get) => ({
+export const useChatStore = create<ChatStore>((set) => ({
   conversations: [],
   activeConversationId: null,
   messages: [],

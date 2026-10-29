@@ -7,19 +7,22 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from jose import JWTError, jwt
-import hashlib
+import bcrypt
 
 from app.core.config import settings
 
 # ── Password hashing ──────────────────────────────────────────────────────────
 def hash_password(plain: str) -> str:
-    """Hash a plain-text password using SHA-256."""
-    return hashlib.sha256(plain.encode('utf-8')).hexdigest()
+    """Hash a password with a unique bcrypt salt."""
+    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    """Verify a plain-text password against its SHA-256 hash."""
-    return hash_password(plain) == hashed
+    """Verify a password without exposing timing-sensitive comparisons."""
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
 
 
 # ── JWT Token utilities ───────────────────────────────────────────────────────

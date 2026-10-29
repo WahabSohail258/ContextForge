@@ -205,6 +205,7 @@ class DocumentService:
 
         prs = Presentation(file_path)
         pages = []
+        tables = []
         raw_parts = []
         image_dir = Path(file_path).parent / f"{doc_id}_images"
         image_dir.mkdir(exist_ok=True)
@@ -213,6 +214,10 @@ class DocumentService:
         for slide_num, slide in enumerate(prs.slides, start=1):
             texts = []
             for shape in slide.shapes:
+                if shape.has_table:
+                    tables.append({
+                        "rows": [[cell.text for cell in row.cells] for row in shape.table.rows]
+                    })
                 if hasattr(shape, "text") and shape.text.strip():
                     texts.append(shape.text)
 
@@ -235,10 +240,10 @@ class DocumentService:
         return {
             "raw_text": "\n\n".join(raw_parts),
             "pages": pages,
-            "tables": [],
+            "tables": tables,
             "page_count": len(prs.slides),
             "has_images": bool(extracted_images),
-            "has_tables": False,
+            "has_tables": bool(tables),
             "ocr_applied": False,
             "extracted_images": extracted_images,
         }

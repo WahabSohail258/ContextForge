@@ -24,8 +24,6 @@ from app.core.config import settings
 from app.core.database import init_db
 from app.core.logging import setup_logging
 from app.api.v1.router import api_router
-from app.services.embedding_service import EmbeddingService
-from app.services.qdrant_service import QdrantService
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 setup_logging()
@@ -42,36 +40,35 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await init_db()
     logger.info("Database initialized")
 
-    # 2. Warm up embedding model (loads weights into memory once)
-    embed_svc = EmbeddingService()
-    await embed_svc.initialize()
-    app.state.embedding_service = embed_svc
-    logger.info("Embedding model loaded", model=settings.EMBED_MODEL)
+    embed_svc = None
+    app.state.rag_enabled = settings.ENABLE_RAG
+    if settings.ENABLE_RAG:
+        from app.services.embedding_service import EmbeddingService
+        from app.services.qdrant_service import QdrantService
 
-    # 3. Initialize Qdrant collections
-    qdrant_svc = QdrantService()
-    await qdrant_svc.initialize_collections()
-    app.state.qdrant_service = qdrant_svc
-    logger.info(
-        "Qdrant collections ready",
-        docs=settings.QDRANT_COLLECTION_DOCUMENTS,
-        images=settings.QDRANT_COLLECTION_IMAGES,
-    )
+        qdrant_svc = QdrantService()
+        await qdrant_svc.initialize_collections()
+        app.state.qdrant_service = qdrant_svc
+        embed_svc = EmbeddingService()
+        await embed_svc.initialize()
+        app.state.embedding_service = embed_svc
+        logger.info("RAG services initialized", model=settings.EMBED_MODEL)
 
     logger.info("🚀 Backend ready — all services initialized")
     yield
 
     # Shutdown
     logger.info("Shutting down backend…")
-    await embed_svc.shutdown()
+    if embed_svc is not None:
+        await embed_svc.shutdown()
 
 
 # ── FastAPI Application ────────────────────────────────────────────────────────
 app = FastAPI(
-    title="Agentic Multimodal RAG Research Assistant",
+    title="ContextForge Skill Studio",
     description=(
-        "Production-ready RAG system with a multi-agent LangGraph pipeline, "
-        "multimodal document understanding, context compression, and streaming responses."
+        "Build, review, test, and export agent skills grounded in your team's procedures. "
+        "Includes optional multimodal document chat and semantic search."
     ),
     version="1.0.0",
     docs_url="/docs",
@@ -97,6 +94,14 @@ app.add_middleware(
 async def add_process_time_header(request: Request, call_next):
     import time
     start = time.perf_counter()
+    route = request.url.path.removeprefix("/api").removeprefix("/v1")
+    needs_rag = route.startswith("/search/") or (
+        request.method == "POST" and route in ("/chat/", "/chat/stream")
+    )
+    if needs_rag and not settings.ENABLE_RAG:
+        return JSONResponse(status_code=503, content={
+            "detail": "Document chat and search require ENABLE_RAG=true and a running Qdrant server. The skill studio is available without them."
+        })
     response = await call_next(request)
     process_time = time.perf_counter() - start
     response.headers["X-Process-Time"] = f"{process_time:.4f}s"
@@ -117,17 +122,20 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.get("/health", tags=["System"])
 async def health_check():
     """Liveness probe — returns 200 if the server is up."""
-    return {"status": "ok", "service": "rag-assistant-backend"}
+    return {"status": "ok", "service": "contextforge", "rag_enabled": settings.ENABLE_RAG}
 
 
 @app.get("/ready", tags=["System"])
 async def readiness_check(request: Request):
     """Readiness probe — checks all downstream dependencies."""
-    checks: dict[str, str] = {}
+    checks: dict[str, str] = {"skill_studio": "ok"}
+
+    if not settings.ENABLE_RAG:
+        return {"status": "ready", "checks": checks, "rag_enabled": False}
 
     # Qdrant
     try:
-        qdrant: QdrantService = request.app.state.qdrant_service
+        qdrant = request.app.state.qdrant_service
         await qdrant.health_check()
         checks["qdrant"] = "ok"
     except Exception as e:

@@ -11,13 +11,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RAG Research Assistant — Agentic Multimodal AI",
+  title: "ContextForge — Agent Skill Studio",
   description:
-    "Production-ready RAG system with multi-agent AI, multimodal document understanding, and streaming responses.",
-  keywords: ["RAG", "AI", "research assistant", "document analysis", "LangGraph"],
+    "Turn team knowledge into grounded agent skills. Build, test, review source changes, and export portable skill packages.",
+  keywords: ["agent skills", "AI", "knowledge", "skill studio", "ContextForge"],
   openGraph: {
-    title: "RAG Research Assistant",
-    description: "Agentic Multimodal RAG Research Assistant",
+    title: "ContextForge",
+    description: "Teach your agents how your team works.",
     type: "website",
   },
 };
@@ -29,13 +29,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         <QueryProvider>
           {children}

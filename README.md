@@ -1,208 +1,116 @@
-# Agentic Multimodal RAG Research Assistant
+# ContextForge Skill Studio
 
-A production-ready, full-stack AI research assistant with an 8-agent LangGraph pipeline,
-multimodal document understanding, context compression, and streaming responses.
+Turn team procedures into portable agent skills, with source evidence, immutable versions, scenario comparisons, and source-change review.
 
-## Architecture
+## Features
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         Next.js 14 Frontend                         │
-│  Chat UI · Document Manager · Semantic Search · Analytics Dashboard │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │ REST + SSE
-┌──────────────────────────────▼──────────────────────────────────────┐
-│                         FastAPI Backend                             │
-│  Auth · Documents · Chat · Search · Analytics  (JWT, SQLite)       │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │
-┌──────────────────────────────▼──────────────────────────────────────┐
-│                    LangGraph Multi-Agent Pipeline                   │
-│                                                                     │
-│  INGESTION:                                                         │
-│  Orchestrator → DocumentProcessor → ImageUnderstanding →           │
-│  ContextCompression → EmbeddingAgent                               │
-│                                                                     │
-│  QUERY:                                                             │
-│  Orchestrator → RetrievalAgent → ReasoningAgent → CriticAgent      │
-└───────────────┬───────────────────────────────────────┬────────────┘
-                │                                       │
-    ┌───────────▼──────┐                    ┌──────────▼──────────┐
-    │  Qdrant Vector DB │                    │  Ollama LLM Server  │
-    │  (embeddings)     │                    │  llama3.2 + llava  │
-    └──────────────────┘                    └────────────────────┘
+- Paste sources, upload TXT/Markdown/PDF/DOCX/PPTX files, or import existing documents. Original text and tables are preserved.
+- Generate skills with Ollama, or receive an explicitly labeled extractive draft when the model is unavailable or produces invalid evidence.
+- Edit Markdown procedures and review rules beside exact source quotations.
+- Edit source documents to see affected rules and previous/current policy text. Regeneration creates a new draft; approval and export are blocked while sources are stale.
+- Save scenarios and compare actual model responses with and without a skill. Review both outputs and required/forbidden phrase checks.
+- Export a ZIP containing SKILL.md, original source references, scenarios, and provenance.
+- Load a persistent example SSO support workspace. Sample data never fabricates model test results.
+
+## Start locally
+
+Requires Python 3.11+ and Node.js 20.9+. In PowerShell, from the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-studio.txt
+Copy-Item .env.example backend/.env
 ```
 
-## Quick Start (Docker)
+Backend terminal:
 
-```bash
-# 1. Clone and configure
-cp .env.example .env
-# Edit .env if needed
-
-# 2. Start all services
-docker compose up -d
-
-# 3. Wait for models to download (~2-5 min on first run)
-docker logs -f rag_ollama_pull
-
-# 4. Open the app
-open http://localhost:3000
-```
-
-## Local Development Setup
-
-### Prerequisites
-- Python 3.11+
-- Node.js 20+
-- Ollama (https://ollama.ai)
-- Qdrant (via Docker or local binary)
-- Tesseract OCR (for scanned documents)
-
-### Backend Setup
-
-```bash
+```powershell
 cd backend
-
-# Install Python dependencies
-pip install -e ".[dev]"
-
-# Start Qdrant
-docker run -d -p 6333:6333 -p 6334:6334 qdrant/qdrant:v1.9.0
-
-# Start Ollama and pull models
-ollama serve &
-ollama pull llama3.2
-ollama pull llava
-
-# Copy and edit environment
-cp ../.env.example .env
-
-# Run the backend
-python run.py
-# → http://localhost:8000
-# → http://localhost:8000/docs (Swagger UI)
+..\.venv\Scripts\python.exe run.py
 ```
 
-### Frontend Setup
+Frontend terminal:
 
-```bash
+```powershell
 cd frontend
-
-# Install dependencies
-npm install
-
-# Start dev server
+npm ci
 npm run dev
-# → http://localhost:3000
 ```
 
-## Multi-Agent Pipeline
+Open http://localhost:3000, register a local account, and choose **Load example workspace** or **New skill**.
 
-| Agent | Role |
-|-------|------|
-| **Orchestrator** | Entry point; validates input and routes to the correct pipeline |
-| **Document Processor** | Extracts text, tables, images from PDF/DOCX/PPTX/TXT |
-| **Image Understanding** | OCR (Tesseract) + captioning (LLaVA) for embedded images |
-| **Context Compression** | Summarizes chunks, extracts keywords, reduces token count by ~60% |
-| **Embedding Agent** | Sentence Transformer encoding + Qdrant upsert |
-| **Retrieval Agent** | Hybrid dense+BM25 search with Reciprocal Rank Fusion |
-| **Reasoning Agent** | Chain-of-thought LLM reasoning over compressed context |
-| **Critic Agent** | Confidence scoring, hallucination flagging, answer approval |
+If ports 3000/8000 are occupied:
 
-## API Endpoints
+```powershell
+# Backend terminal, from backend/
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8100
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/v1/auth/register` | Register new user |
-| POST | `/v1/auth/login` | Login and get tokens |
-| POST | `/v1/auth/refresh` | Refresh access token |
-| GET | `/v1/auth/me` | Get current user profile |
-| POST | `/v1/documents/upload` | Upload documents (async processing) |
-| GET | `/v1/documents` | List user documents |
-| DELETE | `/v1/documents/{id}` | Delete document + embeddings |
-| POST | `/v1/chat/stream` | Streaming SSE chat |
-| POST | `/v1/chat/` | Non-streaming chat |
-| GET | `/v1/chat/conversations` | List conversations |
-| POST | `/v1/search/hybrid` | Hybrid dense+BM25 search |
-| POST | `/v1/search/semantic` | Dense vector search |
-| GET | `/v1/analytics/dashboard` | Analytics metrics |
+# Frontend terminal, from frontend/
+$env:API_INTERNAL_URL='http://127.0.0.1:8100'
+npm run dev -- --port 3100
+```
 
-Full Swagger docs at: `http://localhost:8000/docs`
+The frontend proxies /api to API_INTERNAL_URL (default http://127.0.0.1:8000). NEXT_PUBLIC_API_URL is optional for a browser-accessible API on a separate origin. Configure these values at build time for production builds.
 
-## Environment Variables
+## Generation and testing
 
-See [.env.example](.env.example) for all configuration options.
+Install Ollama and pull the configured model with `ollama pull llama3.2`. Configure OLLAMA_BASE_URL, OLLAMA_MODEL, and OLLAMA_TIMEOUT in backend/.env.
 
-Key settings:
+Storage, editing, source review, sample data, and export work without Ollama. Generation falls back to a clearly labeled extractive draft. Scenario testing requires a working model and returns an error without recording a run if the model fails. Each scenario makes two model calls.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `OLLAMA_MODEL` | `llama3.2` | Text generation model |
-| `OLLAMA_VISION_MODEL` | `llava` | Vision/captioning model |
-| `EMBED_MODEL` | `all-MiniLM-L6-v2` | Sentence transformer model |
-| `QDRANT_HOST` | `localhost` | Qdrant server host |
-| `MAX_CONTEXT_TOKENS` | `4096` | Max tokens in LLM context |
-| `COMPRESSION_SUMMARY_RATIO` | `0.3` | Target compression (30% of original) |
-| `TOP_K_RETRIEVE` | `6` | Chunks to retrieve per query |
-| `ENABLE_VLLM` | `false` | Use vLLM instead of Ollama |
+Phrase checks measure lexical compliance, not semantic correctness. Expected behavior is a human review rubric, not an automatically scored assertion. Review test criteria and both outputs. Approval records owner review, not a correctness certification.
 
-## Running Tests
+## Try a source change
 
-```bash
+1. Load the example workspace and inspect **Evidence**.
+2. Open **Manage sources** and change the escalation policy from 15 to 10 minutes.
+3. Review the linked skill's change notice and affected rules.
+4. **Regenerate draft**, review instructions, and adjust scenario expectations.
+5. Save, run scenarios, review the outputs, approve, and export.
+
+Regeneration retains scenarios for review. Runs belong to the exact skill version; saving or approving a newer version does not carry over a misleading current result. Prior versions remain in **History**.
+
+Importing a document copies its text into a studio source. Edits elsewhere do not automatically synchronize; edit the studio source to review updated policy. This MVP tracks its own linked sources rather than external accounts.
+
+## Export
+
+```text
+resolve-sso-login-failures/
+  SKILL.md
+  references/source-1.md
+  references/source-2.md
+  evals/scenarios.json
+  provenance.json
+```
+
+SKILL.md contains standard name/description YAML frontmatter, procedures, and reference links. Provenance captures status, original source snapshots, and rule links. Scenario JSON is a ContextForge test definition, not a universal runner format. External actions need tools supplied by the target agent environment.
+
+## Backend
+
+FastAPI exposes /api/v1 and /v1. Interactive API documentation: http://localhost:8000/docs.
+
+The /skills routes support list/create, edit, refresh, approve, test, versions, and ZIP export. /skills/sources supports list/create/edit, upload, and import. POST /skills/demo creates the example workspace.
+
+SQLite stores users, sources, skills, revisions, and runs. Routes require authentication and enforce ownership. Version-aware writes reject stale edits with HTTP 409. New tables are created automatically on startup.
+
+## Optional document research
+
+Original chat, semantic/hybrid search, document management, and analytics remain in the app. ENABLE_RAG defaults to false so the studio starts without Qdrant or embedding downloads. Set ENABLE_RAG=true and install the full backend dependencies to initialize the original vector pipeline.
+
+Docker Compose includes Qdrant, backend, frontend, and Nginx, with Ollama expected on the host. Copy .env.example to .env in the repository root, configure it, then run `docker compose up --build -d`. Change example secrets before hosting outside your machine.
+
+## Verify
+
+```powershell
+# Repository root
+.\.venv\Scripts\python.exe -m pip install pytest pytest-asyncio
 cd backend
-pytest tests/ -v
+..\.venv\Scripts\python.exe -m pytest tests -q
 
-# Run specific test files
-pytest tests/test_agents.py -v
-pytest tests/test_api.py -v
+# From frontend/
+npm run lint
+npx tsc --noEmit
+npm run build
 ```
 
-## Docker Services
-
-| Service | Port | Description |
-|---------|------|-------------|
-| `frontend` | 3000 | Next.js app |
-| `backend` | 8000 | FastAPI + LangGraph |
-| `qdrant` | 6333 | Vector database |
-| `ollama` | 11434 | LLM server |
-| `nginx` | 80 | Reverse proxy |
-
-## Project Structure
-
-```
-rag_assistant/
-├── backend/
-│   ├── app/
-│   │   ├── main.py              # FastAPI app
-│   │   ├── core/                # Config, DB, Security
-│   │   ├── api/v1/              # Endpoints
-│   │   ├── agents/              # LangGraph agents
-│   │   ├── services/            # Business logic
-│   │   └── rag/                 # Retrieval pipeline
-│   ├── tests/
-│   ├── Dockerfile
-│   └── pyproject.toml
-├── frontend/
-│   ├── src/
-│   │   ├── app/                 # Next.js App Router pages
-│   │   ├── components/          # React components
-│   │   └── lib/                 # API client, stores, hooks
-│   ├── Dockerfile
-│   └── package.json
-├── nginx/nginx.conf
-├── docker-compose.yml
-└── .env.example
-```
-
-## Troubleshooting
-
-**Ollama model not found**: Run `ollama pull llama3.2 && ollama pull llava`
-
-**Qdrant connection error**: Ensure Qdrant is running on port 6333
-
-**OCR not working**: Install Tesseract: `apt install tesseract-ocr` (Linux) or `brew install tesseract` (macOS)
-
-**Slow embedding**: Set `EMBED_DEVICE=cuda` if you have a GPU, or use `EMBED_MODEL=paraphrase-MiniLM-L3-v2` for speed
-
-**vLLM mode**: Set `ENABLE_VLLM=true` and configure `VLLM_BASE_URL` and `VLLM_MODEL`
+Integration tests cover ownership, version conflicts, evidence validation, original source preservation, drift, approval/history, ZIP contents, model comparisons, and unavailable-model errors. Model calls are mocked in tests.

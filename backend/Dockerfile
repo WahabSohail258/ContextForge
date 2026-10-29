@@ -20,7 +20,7 @@ COPY pyproject.toml .
 RUN pip install --upgrade pip && \
     pip install --prefix=/install --no-cache-dir \
     fastapi uvicorn[standard] python-multipart sse-starlette email-validator \
-    sqlmodel aiosqlite alembic \
+    sqlmodel==0.0.31 aiosqlite alembic \
     python-jose[cryptography] passlib[bcrypt] bcrypt \
     langchain langchain-community langchain-ollama langchain-huggingface \
     langgraph \

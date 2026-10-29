@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, ChevronDown, ChevronUp, ExternalLink, FileText, Hash } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronUp, FileText, Hash } from "lucide-react";
 import { Citation } from "@/lib/api";
 import { cn } from "@/lib/utils";
 

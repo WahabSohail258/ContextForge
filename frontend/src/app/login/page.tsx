@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { Eye, EyeOff, LogIn, Brain, Loader2 } from "lucide-react";
 import { loginUser } from "@/lib/auth";
+import { AxiosError } from "axios";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,8 +28,11 @@ export default function LoginPage() {
       await loginUser(email, password);
       toast.success("Welcome back!");
       router.push("/");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.detail || "Login failed");
+    } catch (err: unknown) {
+      const message = err instanceof AxiosError
+        ? (err.response?.data as { detail?: string } | undefined)?.detail
+        : undefined;
+      toast.error(message || "Login failed");
     } finally {
       setIsLoading(false);
     }

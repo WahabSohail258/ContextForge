@@ -8,7 +8,7 @@ import {
   FileText,
   Hash,
   SlidersHorizontal,
-  Image,
+  Image as ImageIcon,
   Zap,
 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
@@ -169,7 +169,7 @@ function SearchResultCard({ result, rank }: { result: SearchResult; rank: number
           <div className="flex items-center gap-3 mb-2 flex-wrap">
             <div className="flex items-center gap-1.5">
               {result.has_image ? (
-                <Image className="w-3.5 h-3.5 text-[hsl(270_80%_65%)]" />
+                <ImageIcon className="w-3.5 h-3.5 text-[hsl(270_80%_65%)]" />
               ) : (
                 <FileText className="w-3.5 h-3.5 text-[hsl(238_66%_68%)]" />
               )}

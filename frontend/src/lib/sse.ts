@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { getAccessToken } from './auth';
+import type { Citation } from './api';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -9,7 +10,7 @@ export interface SSEStreamOptions {
   onToken: (token: string) => void;
   onDone: (data: {
     message_id: string;
-    citations: any[];
+    citations: Citation[];
     confidence_score: number;
     latency_ms: number;
   }) => void;
@@ -95,9 +96,9 @@ export function useSSEStream() {
             }
           }
         }
-      } catch (err: any) {
-        if (err.name !== 'AbortError') {
-          callbacks.onError(err.message || 'Stream error');
+      } catch (err: unknown) {
+        if (!(err instanceof DOMException && err.name === 'AbortError')) {
+          callbacks.onError(err instanceof Error ? err.message : 'Stream error');
         }
       } finally {
         setIsStreaming(false);

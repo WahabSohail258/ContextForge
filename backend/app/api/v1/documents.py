@@ -95,7 +95,6 @@ async def process_document_background(doc_id: str, file_path: str, file_type: st
     Orchestrator → DocumentProcessor → ImageUnderstanding →
     ContextCompression → EmbeddingAgent
     """
-    from app.agents.graph import get_document_graph
     from app.core.database import AsyncSessionFactory
 
     async with AsyncSessionFactory() as session:
@@ -110,13 +109,20 @@ async def process_document_background(doc_id: str, file_path: str, file_type: st
         await session.commit()
 
         try:
-            graph = get_document_graph()
-            state = await graph.ainvoke({
-                "document_id": doc_id,
-                "file_path": file_path,
-                "file_type": file_type,
-                "mode": "ingest",
-            })
+            if settings.ENABLE_RAG:
+                from app.agents.graph import get_document_graph
+                graph = get_document_graph()
+                state = await graph.ainvoke({
+                    "document_id": doc_id,
+                    "file_path": file_path,
+                    "file_type": file_type,
+                    "mode": "ingest",
+                })
+                if state.get("error"):
+                    raise RuntimeError(state["error"])
+            else:
+                from app.services.document_service import DocumentService
+                state = await DocumentService().extract(file_path, file_type, doc_id)
 
             # Update document with processing results
             doc.status = "ready"

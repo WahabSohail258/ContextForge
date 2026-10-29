@@ -27,11 +27,22 @@ export function getAccessToken(): string | null {
 }
 
 export function isAuthenticated(): boolean {
-  return true;
+  const token = getAccessToken();
+  if (!token) return false;
+
+  try {
+    const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+    const payload = JSON.parse(atob(padded)) as { exp?: number; type?: string };
+    return payload.type === 'access' && (!payload.exp || payload.exp * 1000 > Date.now());
+  } catch {
+    return false;
+  }
 }
 
 export async function loginUser(email: string, password: string): Promise<void> {
-  // Bypassed
+  const tokens = await authApi.login({ email, password });
+  storeTokens(tokens);
 }
 
 export async function registerUser(
@@ -40,9 +51,10 @@ export async function registerUser(
   password: string,
   full_name?: string
 ): Promise<void> {
-  // Bypassed
+  const tokens = await authApi.register({ email, username, password, full_name });
+  storeTokens(tokens);
 }
 
 export function logoutUser(): void {
-  // Bypassed
+  clearTokens();
 }
